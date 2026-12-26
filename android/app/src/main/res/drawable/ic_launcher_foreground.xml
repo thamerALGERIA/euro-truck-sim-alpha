@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized European Cab-Over front silhouette -->
+    <path android:fillColor="#F59E0B" android:pathData="M24,78 L84,78 L80,84 L28,84 Z" />
+    <path android:fillColor="#1E5D96" android:pathData="M30,28 L78,28 C82,28 84,31 84,35 L84,74 L24,74 L24,35 C24,31 26,28 30,28 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M30,36 L78,36 L76,52 L32,52 Z" />
+    <path android:fillColor="#0F172A" android:pathData="M36,56 L72,56 L70,71 L38,71 Z" />
+    <path android:fillColor="#F59E0B" android:pathData="M40,59 L68,59 L68,62 L40,62 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M44,65 L64,65 L64,68 L44,68 Z" />
+    <path android:fillColor="#FEF3C7" android:pathData="M26,64 L35,64 L35,70 L26,70 Z" />
+    <path android:fillColor="#FEF3C7" android:pathData="M73,64 L82,64 L82,70 L73,70 Z" />
+</vector>
