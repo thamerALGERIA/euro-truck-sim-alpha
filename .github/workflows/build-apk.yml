@@ -1,4 +1,4 @@
-name: Build Android Alpha APK
+name: Build Native Godot 4 Android APK
 
 on:
   push:
@@ -7,44 +7,73 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_STATUS: "stable"
+
 jobs:
-  build-apk:
+  export-android-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 17
 
-      - name: Ensure Android SDK 35 & Build-Tools 35.0.0
+      - name: Cache Godot 4.8 & Export Templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-templates
+
+      - name: Download Godot 4.8 Linux & Android Export Templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          mkdir -p "${{ runner.temp }}/godot" ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}
+          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -qo /tmp/godot.zip -d "${{ runner.temp }}/godot"
+          mv "${{ runner.temp }}/godot/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" "${{ runner.temp }}/godot/godot4"
+          chmod +x "${{ runner.temp }}/godot/godot4"
+          rm -f /tmp/godot.zip
 
-      - name: Install dependencies
-        run: npm ci
+          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -qo /tmp/templates.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}/
+          rm -rf /tmp/templates.tpz /tmp/tpl
 
-      - name: Run physics unit tests
-        run: npm test
+      - name: Configure Godot Android SDK & Debug Keystore
+        run: |
+          mkdir -p ~/.config/godot build
+          keytool -genkeypair -v -keystore /tmp/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Atlas Haul,O=AtlasHaul,C=DZ" >/dev/null 2>&1
+          cat > ~/.config/godot/editor_settings-4.8.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "/tmp/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
 
-      - name: Build production web bundle
-        run: npm run build
+      - name: Import Assets & Run Headless Physics Test
+        run: |
+          "${{ runner.temp }}/godot/godot4" --headless --path . --import --quit
+          "${{ runner.temp }}/godot/godot4" --headless --path . -s scripts/tools/verify_godot.gd
 
-      - name: Sync web bundle to Android assets
-        run: npm run sync:android
+      - name: Export Native ARM64 Godot 4 Android APK
+        run: |
+          "${{ runner.temp }}/godot/godot4" --headless --path . --export-debug "Android" build/AtlasHaul-Godot4-Alpha.apk
+          ls -lh build/AtlasHaul-Godot4-Alpha.apk
 
-      - name: Build & sign debug APK (zero-dependency SDK build)
-        run: bash scripts/build-apk-local.sh
-
-      - name: Upload APK artifact
+      - name: Upload Godot 4 Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: AtlasHaul-Alpha-debug-apk
-          path: android/app/build/outputs/apk/debug/AtlasHaul-Alpha-debug.apk
+          name: AtlasHaul-Godot4-Alpha-APK
+          path: build/AtlasHaul-Godot4-Alpha.apk
